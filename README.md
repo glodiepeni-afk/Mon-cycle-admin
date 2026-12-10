@@ -39,10 +39,15 @@ Le dossier `server/` contient un serveur Node autonome (zéro dépendance) qui c
 
 | Méthode | Route | Accès |
 |---|---|---|
-| `POST /devices` | enregistre un rapport d'appareil | public (utilisé par l'app Mon Cycle) |
+| `POST /accounts` | inscription / login / logout / me | public (utilisé par l'app) |
+| `GET /users?key=CLE` | liste des comptes | protégé |
+| `DELETE /users?username=X&key=CLE` | supprime un compte | protégé |
+| `POST /devices` | enregistre un rapport d'appareil | public (utilisé par l'app) |
 | `GET /devices?key=CLE` | liste tous les appareils | protégé |
 | `DELETE /devices?deviceId=X&key=CLE` | supprime un appareil | protégé |
 | `GET /` | état du service | public |
+
+Mots de passe : hachés avec scrypt + sel aléatoire (jamais stockés en clair). Pour activer le serveur de comptes sur toutes les applications : publier un manifeste avec « URL du serveur de comptes » remplie — l'app l'adopte automatiquement au prochain démarrage.
 
 Stockage : mémoire + `/tmp/mon-cycle-devices.json`. Sur l'hébergement gratuit de Render, le fichier est effacé au redéploiement, mais chaque appareil se ré-inscrit automatiquement toutes les 12 heures : le registre se reconstitue tout seul.
 

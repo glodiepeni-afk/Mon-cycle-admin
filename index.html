@@ -153,7 +153,8 @@ footer{max-width:1100px;margin:0 auto;padding:16px 22px 30px;text-align:center}
     <div><label>Nouvelle version (ex. 8.2.0)</label><input id="updVersion" placeholder="8.2.0" style="width:100%"></div>
     <div><label>Version minimum requise (optionnel)</label><input id="updMin" placeholder="8.0.0" style="width:100%"></div>
     <div><label>Notes de mise à jour</label><input id="updNotes" placeholder="Nouvelles fonctionnalités, corrections…" style="width:100%"></div>
-    <div><label>URL de collecte des rapports (optionnel)</label><input id="updReport" placeholder="https://…/.netlify/functions/devices" style="width:100%"></div>
+    <div><label>URL de collecte des rapports (optionnel)</label><input id="updReport" placeholder="https://mon-cycle-collecte.onrender.com/devices" style="width:100%"></div>
+    <div><label>URL du serveur de comptes (optionnel)</label><input id="updAccounts" placeholder="https://mon-cycle-collecte.onrender.com" style="width:100%"></div>
     <div><label>Annonce épinglée dans l'app (optionnel)</label><input id="updAnnounce" placeholder="Ex. maintenance prévue samedi" style="width:100%"></div>
     <div><label>ID d'annonce (anti-répétition)</label><input id="updAnnounceId" placeholder="annonce-2025-06" style="width:100%"></div>
    </div>
@@ -177,6 +178,10 @@ footer{max-width:1100px;margin:0 auto;padding:16px 22px 30px;text-align:center}
    </div>
    <div class="row"><button class="btn" onclick="fetchDevices()">🛰️ Récupérer les appareils</button></div>
    <div id="fetchResult" style="margin-top:8px"></div>
+   <h3 style="margin-top:16px">👤 Utilisateurs (comptes serveur)</h3>
+   <p class="muted">Les comptes créés sur le serveur (inscription/login de l'application). La clé admin est la même que pour les appareils.</p>
+   <div class="row"><button class="btn secondary" onclick="fetchUsers()">👤 Récupérer les utilisateurs</button></div>
+   <div id="usersResult" style="margin-top:8px"></div>
   </div>
  </div>
 </section>
@@ -465,6 +470,7 @@ function buildManifest(){
  if(!/^\d+(\.\d+){0,3}$/.test(version)){alert('Indique une numéro de version valide, ex. 8.2.0');return}
  const m={type:'mon-cycle-update-manifest',version,notes:($('updNotes').value||'').trim()};
  const min=($('updMin').value||'').trim();if(min){if(!/^\d+(\.\d+){0,3}$/.test(min)){alert('Version minimum invalide');return}m.minVersion=min;m.force=$('updForce').checked}
+ const acc=($('updAccounts').value||'').trim();if(acc){if(!/^https?:\/\//.test(acc)){alert('L\'URL du serveur de comptes doit commencer par http(s)://');return}m.accountApi=acc}
  const ann=($('updAnnounce').value||'').trim();if(ann){m.announce=ann;m.announceId=($('updAnnounceId').value||'').trim()||version}
  const rep=($('updReport').value||'').trim();if(rep){if(!/^https?:\/\//.test(rep)){alert('L\'URL de collecte doit commencer par http(s)://');return}m.reportUrl=rep}
  m.publishedAt=new Date().toISOString();m.publisher='Mon Cycle Admin — Francis Glodi Company';
@@ -509,6 +515,29 @@ async function fetchDevices(){
   $('fetchResult').innerHTML='<div class="issue err">⛔ Serveur injoignable : '+esc(e.message||'erreur réseau')+'</div>';
   logAdd('Collecte serveur : échec réseau.','err');
  }
+}
+
+async function fetchUsers(){
+ const url=($('devEndpoint').value||'').trim().replace(/\/+$/,'').replace(/\/devices$/,''),key=($('devKey').value||'').trim();
+ if(!/^https?:\/\//.test(url)){alert('Indique d\'abord l\'URL du serveur de collecte (même serveur pour les comptes).');return}
+ try{
+  const r=await fetch(url+'/users'+(key?'?key='+encodeURIComponent(key):''),{headers:key?{'X-Admin-Key':key}:{}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('usersResult').innerHTML='<div class="issue err">⛔ '+esc(j.error||('HTTP '+r.status))+'</div>';return}
+  const arr=Array.isArray(j.users)?j.users:[];
+  $('usersResult').innerHTML=arr.length?`<table><tr><th>Identifiant</th><th>Prénom</th><th>Créé le</th><th>Support ID</th><th></th></tr>${arr.map(u=>`<tr><td><b>${esc(u.username)}</b></td><td>${esc(u.name||'—')}</td><td>${esc(u.createdAt?u.createdAt.slice(0,10):'—')}</td><td>${esc(u.supportId||'—')}</td><td><button class="btn danger small" onclick="delUser('${esc(u.username)}')">Supprimer</button></td></tr>`).join('')}</table>`:'<p class="muted">Aucun compte sur le serveur.</p>';
+  logAdd('Utilisateurs récupérés : '+arr.length+'.');
+ }catch(e){$('usersResult').innerHTML='<div class="issue err">⛔ Serveur injoignable : '+esc(e.message||'réseau')+'</div>'}
+}
+async function delUser(un){
+ if(!confirm('Supprimer définitivement le compte « '+un+' » ?'))return;
+ const url=($('devEndpoint').value||'').trim().replace(/\/+$/,'').replace(/\/devices$/,''),key=($('devKey').value||'').trim();
+ try{
+  const r=await fetch(url+'/users?username='+encodeURIComponent(un)+(key?'&key='+encodeURIComponent(key):''),{method:'DELETE',headers:key?{'X-Admin-Key':key}:{}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('usersResult').innerHTML='<div class="issue err">⛔ '+esc(j.error||('HTTP '+r.status))+'</div>';return}
+  logAdd('Compte supprimé : '+un,'err');await fetchUsers();
+ }catch(e){$('usersResult').innerHTML='<div class="issue err">⛔ '+esc(e.message||'réseau')+'</div>'}
 }
 
 /* ===== Démarrage ===== */
