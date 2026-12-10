@@ -169,6 +169,14 @@ footer{max-width:1100px;margin:0 auto;padding:16px 22px 30px;text-align:center}
    <div class="row"><input type="file" id="deviceFiles" accept=".json" multiple style="max-width:300px" onchange="importDevices(this.files)">
    <button class="btn ghost" onclick="clearDevices()">Vider le registre</button></div>
    <div id="devicesTable" style="margin-top:10px"></div>
+   <h3 style="margin-top:16px">🛰️ Collecte automatique (serveur)</h3>
+   <p class="muted">Si la fonction Netlify <code>devices</code> est déployée sur le site de Mon Cycle (avec la variable d'environnement <code>ADMIN_KEY</code>), les appareils y envoient leur rapport automatiquement via l'URL de collecte du manifeste. Récupère-les ici :</p>
+   <div class="grid" style="margin:8px 0">
+    <div><label>URL de la fonction devices</label><input id="devEndpoint" placeholder="https://ton-site.netlify.app/.netlify/functions/devices" style="width:100%"></div>
+    <div><label>Clé admin (ADMIN_KEY)</label><input id="devKey" type="password" style="width:100%"></div>
+   </div>
+   <div class="row"><button class="btn" onclick="fetchDevices()">🛰️ Récupérer les appareils</button></div>
+   <div id="fetchResult" style="margin-top:8px"></div>
   </div>
  </div>
 </section>
@@ -485,6 +493,23 @@ function renderDevices(){
   :'<p class="muted">Aucun appareil enregistré. Demande à tes utilisateurs d\'exporter leur rapport (Profil → Support → « Générer le rapport d\'appareil ») et importe-le ici.</p>';
 }
 function clearDevices(){if(!confirm('Vider le registre des appareils ?'))return;saveDevices({});renderDevices();logAdd('Registre des appareils vidé.','warn')}
+async function fetchDevices(){
+ const url=($('devEndpoint').value||'').trim(),key=($('devKey').value||'').trim();
+ if(!/^https?:\/\//.test(url)){alert('Indique l\'URL complète de la fonction devices (https://…).');return}
+ try{
+  const r=await fetch(url+(url.includes('?')?'&':'?')+'key='+encodeURIComponent(key),{headers:key?{'X-Admin-Key':key}:{}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('fetchResult').innerHTML='<div class="issue err">⛔ '+esc(j.error||('HTTP '+r.status))+'</div>';logAdd('Collecte serveur échouée : HTTP '+r.status,'err');return}
+  const arr=Array.isArray(j.devices)?j.devices:[];
+  const devs=getDevices();arr.forEach(v=>{if(v&&v.deviceId){devs[v.deviceId]=Object.assign(devs[v.deviceId]||{},v);devs[v.deviceId]._source='serveur'}});
+  saveDevices(devs);renderDevices();
+  $('fetchResult').innerHTML='<div class="issue ok">✅ '+arr.length+' appareil(s) récupéré(s) du serveur et fusionné(s) dans le registre.</div>';
+  logAdd('Collecte serveur : '+arr.length+' appareil(s) récupéré(s).');
+ }catch(e){
+  $('fetchResult').innerHTML='<div class="issue err">⛔ Serveur injoignable : '+esc(e.message||'erreur réseau')+'</div>';
+  logAdd('Collecte serveur : échec réseau.','err');
+ }
+}
 
 /* ===== Démarrage ===== */
 $('apiUrl').value=location.origin&&location.protocol.indexOf('http')===0?'/.netlify/functions/accounts':'https://TON-SITE.netlify.app/.netlify/functions/accounts';
