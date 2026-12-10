@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mon Cycle Admin — Console de gestion</title>
+<style>
+:root{--pink:#b84f83;--pink2:#d77ca5;--bg:#fdf2f8;--line:#f3d7e5;--shadow:0 6px 24px #b84f8318;--ok:#1a7f4b;--warn:#b07d10;--err:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:#4a2c3d}
+header{background:linear-gradient(135deg,#b84f83,#d77ca5);color:#fff;padding:20px 22px;box-shadow:var(--shadow)}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;font-size:13px;opacity:.9}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 22px 0}
+.tabs button{border:1px solid var(--line);background:#fff;color:#7a3b5e;padding:9px 16px;border-radius:14px 14px 0 0;cursor:pointer;font-size:14px;font-weight:600;border-bottom:none}
+.tabs button.active{background:var(--pink);color:#fff;border-color:var(--pink)}
+main{max-width:1100px;margin:0 auto;padding:0 22px 40px}
+section.view{display:none;background:#fff;border:1px solid var(--line);border-radius:0 20px 20px 20px;padding:20px;box-shadow:var(--shadow)}
+section.view.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:14px 0}
+.card{background:#fffbfd;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:14px;color:#7a3b5e}
+.card .big{font-size:24px;font-weight:800;color:var(--pink)}
+.card .sub{font-size:12px;color:#8d6b7c}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+th{background:#fbe9f2;color:#7a3b5e;text-align:left;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:7px 10px;border-bottom:1px solid #f8e8f0;vertical-align:top;word-break:break-word}
+tr:hover td{background:#fdf5f9}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.badge.ok{background:#e2f5ea;color:var(--ok)}
+.badge.warn{background:#fdf3d7;color:var(--warn)}
+.badge.err{background:#fde4e0;color:var(--err)}
+.badge.info{background:#fbe9f2;color:#7a3b5e}
+.btn{border:none;background:var(--pink);color:#fff;padding:9px 16px;border-radius:12px;cursor:pointer;font-size:13px;font-weight:600}
+.btn:hover{filter:brightness(1.06)}
+.btn.secondary{background:#fff;color:var(--pink);border:1.5px solid var(--pink)}
+.btn.ghost{background:#fff;color:#8d6b7c;border:1px solid var(--line)}
+.btn.danger{background:#c0392b}
+.btn.small{padding:5px 10px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select{padding:9px 11px;border:1.5px solid var(--line);border-radius:11px;font-size:13px;font-family:inherit;background:#fff;color:#4a2c3d}
+input:focus,select:focus{outline:2px solid #d77ca555}
+label{font-size:12px;font-weight:600;color:#7a3b5e;display:block;margin:8px 0 3px}
+.issue{padding:8px 12px;border-radius:11px;margin:6px 0;font-size:13px}
+.issue.err{background:#fde4e0;color:#8f2419}
+.issue.warn{background:#fdf3d7;color:#7a5a10}
+.issue.ok{background:#e2f5ea;color:var(--ok)}
+.issue.info{background:#fbe9f2;color:#7a3b5e}
+pre{background:#2d1a24;color:#ffd9ea;border-radius:12px;padding:12px;font-size:12px;overflow:auto;max-height:300px}
+.log-line{font-size:12px;padding:4px 0;border-bottom:1px dashed #f3d7e5}
+.log-line .t{color:#b07da0;font-family:monospace}
+.muted{color:#8d6b7c;font-size:12px}
+.bar-wrap{background:#fbe9f2;border-radius:8px;height:10px;overflow:hidden}
+.bar-fill{background:linear-gradient(90deg,#d77ca5,#b84f83);height:100%}
+.notice{background:#fdf3d7;border:1px solid #eedb9e;color:#7a5a10;border-radius:12px;padding:10px 14px;font-size:13px;margin:10px 0}
+footer{max-width:1100px;margin:0 auto;padding:16px 22px 30px;text-align:center}
+.company{font-weight:800;color:#7a3b5e}
+.company .reg{font-size:10px;vertical-align:super}
+.addr{font-size:12px;color:#8d6b7c}
+</style>
+</head>
+<body>
+<header>
+ <h1>🛠️ Mon Cycle Admin</h1>
+ <p>Console de gestion des données et de diagnostic — Francis Glodi Company ®</p>
+</header>
+
+<div class="tabs" role="tablist">
+ <button class="active" data-view="dash" onclick="show('dash')">📊 Tableau de bord</button>
+ <button data-view="users" onclick="show('users')">👥 Utilisateurs</button>
+ <button data-view="data" onclick="show('data')">🗂️ Données de cycle</button>
+ <button data-view="diag" onclick="show('diag')">🔍 Diagnostic</button>
+ <button data-view="maint" onclick="show('maint')">🧰 Maintenance</button>
+ <button data-view="log" onclick="show('log')">📜 Journal</button>
+</div>
+
+<main>
+<!-- ===== TABLEAU DE BORD ===== -->
+<section id="dash" class="view active">
+ <div class="row" style="margin-bottom:6px">
+  <button class="btn" onclick="refreshDirect()">🔄 Analyser cet appareil</button>
+  <label class="muted" for="importFile" style="margin:0">ou importer un fichier&nbsp;:</label>
+  <input type="file" id="importFile" accept=".json,application/json" style="max-width:280px" onchange="importFiles(this.files)">
+  <button class="btn ghost" onclick="loadSample()">🧪 Charger un jeu d'essai</button>
+ </div>
+ <p class="muted">Mode direct : analyse les clés <code>mon-cycle-*</code> du navigateur, sur ce même site. Mode import : charge une exportation <code>mon-cycle-donnees.json</code> de l'application ou une sauvegarde Admin.</p>
+ <div class="grid" id="dashCards"></div>
+ <h3>Clés de stockage détectées</h3>
+ <div id="keyTable"></div>
+</section>
+
+<!-- ===== UTILISATEURS ===== -->
+<section id="users" class="view">
+ <h3>👤 Comptes et préférences sur cet appareil</h3>
+ <p class="muted">Les comptes sont gérés par le serveur Netlify de l'application ; cette console liste les utilisateurs dont des traces existent localement (session, préférences, apprentissages, historique de chat). Aucun mot de passe n'est jamais stocké ici.</p>
+ <div id="usersTable"></div>
+ <h3 style="margin-top:18px">🖥️ Serveur de comptes</h3>
+ <div class="row">
+  <input id="apiUrl" style="flex:1;min-width:260px" placeholder="/.netlify/functions/accounts">
+  <button class="btn" onclick="probeServer()">Tester le serveur</button>
+ </div>
+ <div id="serverResult" style="margin-top:10px"></div>
+</section>
+
+<!-- ===== DONNÉES ===== -->
+<section id="data" class="view">
+ <div class="grid" id="dataCards"></div>
+ <h3>🔮 Prédictions (mêmes calculs que l'application)</h3>
+ <div id="predictBox"></div>
+ <h3 style="margin-top:18px">🗂️ Entrées enregistrées <span class="muted" id="entryCount"></span></h3>
+ <div id="entryTable"></div>
+</section>
+
+<!-- ===== DIAGNOSTIC ===== -->
+<section id="diag" class="view">
+ <div class="row">
+  <button class="btn" onclick="runDiag()">▶️ Lancer le diagnostic complet</button>
+ </div>
+ <div id="diagOut" style="margin-top:14px"></div>
+</section>
+
+<!-- ===== MAINTENANCE ===== -->
+<section id="maint" class="view">
+ <div class="notice">⚠️ Chaque action de maintenance agit sur les données locales de l'appareil analysé et est consignée dans le journal. Les suppressions demandent une double confirmation et une sauvegarde est proposée avant.</div>
+ <div class="grid">
+  <div class="card"><h3>💾 Sauvegardes</h3>
+   <div class="row"><button class="btn" onclick="exportAll()">Exporter tout (backup)</button>
+   <button class="btn secondary" onclick="exportCore()">Exporter données de cycle</button></div>
+   <label>Restaurer une sauvegarde Admin</label>
+   <input type="file" id="restoreFile" accept=".json" onchange="restoreBackup(this.files)" style="max-width:260px">
+  </div>
+  <div class="card"><h3>🧹 Nettoyage</h3>
+   <p class="sub">Supprime les entrées invalides (date mal formée, doublon) en conservant les données saines.</p>
+   <button class="btn secondary" onclick="cleanCore()">Nettoyer les entrées invalides</button>
+  </div>
+  <div class="card"><h3>🗑️ Suppressions ciblées</h3>
+   <div id="maintDelete"></div>
+  </div>
+  <div class="card"><h3>💣 Remise à zéro</h3>
+   <p class="sub">Efface TOUTES les clés mon-cycle-* de cet appareil (données, préférences, apprentissages). Les zones chiffrées (Journal intime, Espace privé) seront irrécupérables.</p>
+   <button class="btn danger" onclick="wipeAll()">Tout effacer sur cet appareil</button>
+  </div>
+ </div>
+</section>
+
+<!-- ===== JOURNAL ===== -->
+<section id="log" class="view">
+ <div class="row"><button class="btn ghost" onclick="clearLog()">Vider le journal</button>
+ <button class="btn ghost" onclick="downloadLog()">⬇️ Exporter le journal</button></div>
+ <div id="logOut" style="margin-top:12px"></div>
+</section>
+</main>
+
+<footer>
+ <div class="company">Mon Cycle Admin — Francis Glodi Company <span class="reg">®</span></div>
+ <div class="addr">33 Rue Saint Martin, Nkombo Brazzaville — Congo 🇨🇬</div>
+</footer>
+
+<script>
+const CORE_KEY='mon-cycle-v1';
+const FLOWS=['none','light','medium','heavy'];
+const ISO_RE=/^\d{4}-\d{2}-\d{2}$/;
+function validDate(d){if(!ISO_RE.test(d||''))return false;const x=new Date(d+'T12:00:00');return !isNaN(x.getTime())&&iso(x)===d}
+const SENSITIVE={ 'mon-cycle-pin-v2':'Code PIN (SHA-256)','mon-cycle-pin-v1':'Code PIN ancien format','mon-cycle-private-diary-v1':'Journal intime (chiffré)','mon-cycle-private-encounters-v1':'Espace privé (chiffré)' };
+let SRC={mode:null,keys:{},core:null};
+let LOGS=[];
+
+const $=id=>document.getElementById(id);
+const iso=d=>{let x=new Date(d);return new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const add=(d,n)=>{let x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return iso(x)};
+const diff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtBytes=b=>b<1024?b+' o':b<1048576?(b/1024).toFixed(1)+' Ko':(b/1048576).toFixed(2)+' Mo';
+const now=()=>new Date().toLocaleTimeString('fr-FR');
+
+function logAdd(msg,level){LOGS.push({t:now(),msg,level:level||'info'});renderLog()}
+function renderLog(){$('logOut').innerHTML=LOGS.length?LOGS.slice().reverse().map(l=>`<div class="log-line"><span class="t">${l.t}</span> — ${esc(l.msg)}</div>`).join(''):'<p class="muted">Journal vide.</p>'}
+function clearLog(){LOGS=[];renderLog()}
+function downloadLog(){dl('mon-cycle-admin-journal.json',JSON.stringify({exportedAt:new Date().toISOString(),logs:LOGS},null,2))}
+function dl(name,content){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'application/json'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+
+function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.view===v))}
+
+/* ===== Analyse de l'appareil ===== */
+function scanKeys(){
+ const out={};
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('mon-cycle-')===0)out[k]=localStorage.getItem(k)}
+ return out;
+}
+function classify(k){
+ if(k===CORE_KEY)return{cat:'core',label:'Données de cycle',icon:'🌸'};
+ if(/^mon-cycle-prefs-/.test(k))return{cat:'prefs',label:'Préférences — '+(k.replace('mon-cycle-prefs-','')||'?'),icon:'🎛️'};
+ if(/^mon-cycle-learned-v1/.test(k))return{cat:'learned',label:'Apprentissage assistant — '+(k.replace('mon-cycle-learned-v1','').replace(/^-/,'')||'anonyme'),icon:'🧠'};
+ if(k==='mon-cycle-session-v2')return{cat:'session',label:'Session',icon:'🔐'};
+ if(k==='mon-cycle-chat-history-v2')return{cat:'chat',label:'Historique du chat',icon:'💬'};
+ if(SENSITIVE[k])return{cat:'sensitive',label:SENSITIVE[k],icon:'🔒'};
+ if(/^(mon-cycle-reminder-|mon-cycle-daily-|mon-cycle-late-|mon-cycle-support-anon)/.test(k))return{cat:'flag',label:'Marqueur de notification / support',icon:'🔔'};
+ return{cat:'other',label:'Autre clé',icon:'❔'};
+}
+function parseJSONsafe(s){try{return{ok:true,v:JSON.parse(s)}}catch(e){return{ok:false,err:e.message}}}
+function byteLen(s){return s?new Blob([s]).size:0}
+
+function refreshDirect(){
+ SRC.mode='direct';SRC.keys=scanKeys();
+ const raw=SRC.keys[CORE_KEY];
+ if(raw){const p=parseJSONsafe(raw);SRC.core=p.ok?p.v:null;if(!p.ok)logAdd('Clé principale illisible : '+p.err,'err')}
+ else{SRC.core=null;logAdd('Aucune donnée de cycle trouvée sur cet appareil (mon-cycle-v1 absent).','warn')}
+ renderAll();logAdd('Analyse de l\'appareil terminée : '+Object.keys(SRC.keys).length+' clé(s) mon-cycle détectée(s).');
+}
+function renderAll(){renderDash();renderUsers();renderData();renderMaintDelete()}
+
+/* ===== Tableau de bord ===== */
+function renderDash(){
+ const ks=Object.keys(SRC.keys),total=ks.reduce((s,k)=>s+byteLen(SRC.keys[k]),0);
+ const e=(SRC.core&&Array.isArray(SRC.core.entries))?SRC.core.entries:[];
+ const last=e.length?e[e.length-1].date:null;
+ let server='—';try{server=localStorage.getItem('moncycle-admin-server-note')||'non testé'}catch(x){}
+ const cards=[
+  ['Mode',SRC.mode==='direct'?'Direct (cet appareil)':SRC.mode==='import'?'Import de fichier':'Aucune source','Analyse puis Diagnostic'],
+  ['Clés détectées',ks.length,'sur '+total+' de stockage mon-cycle'],
+  ['Entrées de cycle',e.length,last?'dernière : '+fmtDateFR(last):'aucune entrée'],
+  ['Paramètres',SRC.core?('cycle '+SRC.core.cycle+' j · règles '+SRC.core.period+' j'):'—','durées configurées'],
+  ['Zones chiffrées',ks.filter(k=>classify(k).cat==='sensitive').length,'présentes (contenu jamais affiché)'],
+  ['Serveur de comptes',server,'onglet Utilisateurs pour tester']
+ ];
+ $('dashCards').innerHTML=cards.map(c=>`<div class="card"><h3>${c[0]}</h3><div class="big">${esc(c[1])}</div><div class="sub">${esc(c[2])}</div></div>`).join('');
+ const max=Math.max(1,...ks.map(k=>byteLen(SRC.keys[k])));
+ $('keyTable').innerHTML=ks.length?`<table><tr><th>Clé</th><th>Catégorie</th><th>Taille</th><th>Aperçu</th></tr>${ks.map(k=>{
+   const c=classify(k),size=byteLen(SRC.keys[k]),pct=Math.round(size/max*100);
+   let prev;
+   if(c.cat==='sensitive')prev='<span class="badge warn">🔒 contenu protégé — non affiché</span>';
+   else if(SRC.keys[k]&&SRC.keys[k].length>160)prev=esc(SRC.keys[k].slice(0,160))+'…';
+   else prev=esc(SRC.keys[k]||'(vide)');
+   return `<tr><td><code>${esc(k)}</code></td><td>${c.icon} ${esc(c.label)}</td><td><div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div><span class="muted">${fmtBytes(size)}</span></td><td>${prev}</td></tr>`;
+ }).join('')}</table>`:'<p class="muted">Aucune clé mon-cycle-* sur cet appareil. Utilise l\'import de fichier ou le jeu d\'essai.</p>';
+}
+function fmtDateFR(d){try{return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}catch(e){return d}}
+
+/* ===== Utilisateurs ===== */
+function collectUsers(){
+ const map={};
+ const put=(u,field,val)=>{u=u||'anonyme';map[u]=map[u]||{user:u};if(val!==undefined&&val!==null&&val!=='')map[u][field]=val};
+ for(const k in SRC.keys){
+  const c=classify(k),p=parseJSONsafe(SRC.keys[k]);
+  if(c.cat==='prefs'&&p.ok)put(k.replace('mon-cycle-prefs-',''),'prefs',p.v);
+  if(c.cat==='learned')put(k.replace('mon-cycle-learned-v1','').replace(/^-/,'')||'anonyme','learnedCount',p.ok&&Array.isArray(p.v)?p.v.length+' Q/R':'?');
+  if(c.cat==='session'&&p.ok){put(p.v.username||'anonyme','name',p.v.name);put(p.v.username||'anonyme','supportId',p.v.supportId);put(p.v.username||'anonyme','session','active')}
+  if(c.cat==='chat'&&p.ok){const n=Array.isArray(p.v)?p.v.length:0;put('anonyme','chat',n+' message(s)')}
+ }
+ return Object.values(map);
+}
+function renderUsers(){
+ const us=collectUsers();
+ $('usersTable').innerHTML=us.length?`<table><tr><th>Utilisateur</th><th>Prénom</th><th>Session</th><th>Préférences</th><th>Apprentissage</th><th>Support ID</th></tr>${us.map(u=>`<tr>
+   <td><b>${esc(u.user)}</b></td><td>${esc(u.name||'—')}</td>
+   <td>${u.session?'<span class="badge ok">connecté</span>':'<span class="badge info">—</span>'}</td>
+   <td>${u.prefs?esc(Object.entries(u.prefs).map(([a,b])=>a+': '+b).join(', ')):'—'}</td>
+   <td>${esc(u.learnedCount||'—')}</td><td>${esc(u.supportId||'—')}</td></tr>`).join('')}</table>`
+  :'<p class="muted">Aucun utilisateur détecté (aucune session, préférence ou apprentissage).</p>';
+}
+async function probeServer(){
+ const url=($('apiUrl').value||'/.netlify/functions/accounts').trim();
+ const t0=performance.now();
+ let out;
+ try{
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),10000);
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'me',token:'sonde-diagnostic-admin'}),signal:ctrl.signal});
+  clearTimeout(timer);
+  const ms=Math.round(performance.now()-t0);
+  const j=await r.json().catch(()=>({}));
+  const reachable=r.status>0;
+  out=`<div class="issue ${reachable?'ok':'err'}">Serveur ${reachable?'joignable':'injoignable'} — HTTP ${r.status} en ${ms} ms${j&&j.error?' — réponse : '+esc(j.error):''}</div>`;
+  out+=`<div class="issue info">La sonde envoie <code>action:"me"</code> avec un jeton factice : une réponse 401/erreur de jeton prouve que le serveur fonctionne. La gestion des comptes côté serveur (lister, suspendre) nécessiterait une extension de la fonction Netlify.</div>`;
+  try{localStorage.setItem('moncycle-admin-server-note','joignable (HTTP '+r.status+')')}catch(x){}
+  logAdd('Sonde serveur '+url+' : HTTP '+r.status+' en '+ms+' ms',reachable?'ok':'err');
+ }catch(e){
+  out=`<div class="issue err">Serveur injoignable : ${esc(e.message||'erreur réseau')}. Vérifie l'URL (même site = chemin relatif ; autre site = URL complète) et la connexion.</div>`;
+  try{localStorage.setItem('moncycle-admin-server-note','injoignable')}catch(x){}
+  logAdd('Sonde serveur '+url+' : échec ('+(e.message||'réseau')+')','err');
+ }
+ $('serverResult').innerHTML=out;renderDash();
+}
+
+/* ===== Données de cycle ===== */
+function coreEntries(){return SRC.core&&Array.isArray(SRC.core.entries)?SRC.core.entries:[]}
+function starts(){const dates=[...new Set(coreEntries().filter(e=>e&&e.flow&&e.flow!=='none'&&validDate(e.date)).map(e=>e.date))].sort();return dates.filter((d,i,a)=>i===0||diff(a[i-1],d)>1)}
+function predict(){
+ const c=SRC.core;if(!c)return null;
+ const s=starts().filter(d=>d<=iso(new Date()));const last=s[s.length-1];if(!last)return null;
+ const elapsed=Math.max(0,diff(last,iso(new Date()))),cycles=Math.floor(elapsed/c.cycle),cur=add(last,cycles*c.cycle);
+ return{last:cur,day:(elapsed%Math.max(1,c.cycle))+1,next:add(cur,c.cycle),
+  ov:add(cur,Math.max(1,c.cycle-14)),fs:add(cur,Math.max(1,c.cycle-19)),fe:add(cur,Math.max(1,c.cycle-12))};
+}
+function renderData(){
+ const e=coreEntries(),c=SRC.core,p=predict();
+ const s=starts(),iv=s.slice(1).map((d,i)=>diff(s[i],d)).filter(v=>v>=15&&v<=60);
+ const avg=iv.length?Math.round(iv.reduce((a,b)=>a+b,0)/iv.length):null;
+ $('dataCards').innerHTML=[
+  ['Paramètres',c?('cycle '+c.cycle+' j / règles '+c.period+' j'):'—',''],
+  ['Débuts de règles détectés',s.length,iv.length?'intervalles exploitables : '+iv.length:''],
+  ['Durée moyenne observée',avg?avg+' j':'—',iv.length?('min '+Math.min(...iv)+' j · max '+Math.max(...iv)+' j'):''],
+  ['Prochaines règles',p?fmtDateFR(p.next):'—',p?('jour '+p.day+' du cycle'):'']
+ ].map(x=>`<div class="card"><h3>${x[0]}</h3><div class="big">${esc(x[1])}</div><div class="sub">${esc(x[2])}</div></div>`).join('');
+ $('predictBox').innerHTML=p?`<table><tr><th>Évènement</th><th>Date estimée</th></tr>
+  <tr><td>🌸 Dernières règles (cycle courant)</td><td>${fmtDateFR(p.last)} — jour ${p.day}/${esc(c.cycle)}</td></tr>
+  <tr><td>🥚 Ovulation estimée</td><td>${fmtDateFR(p.ov)}</td></tr>
+  <tr><td>💜 Fenêtre fertile</td><td>${fmtDateFR(p.fs)} → ${fmtDateFR(p.fe)}</td></tr>
+  <tr><td>🌸 Prochaines règles</td><td>${fmtDateFR(p.next)} (dans ${Math.max(0,diff(iso(new Date()),p.next))} j)</td></tr></table>`
+  :'<p class="muted">Pas assez de données pour estimer un cycle (aucun début de règles passé).</p>';
+ $('entryCount').textContent='('+e.length+')';
+ $('entryTable').innerHTML=e.length?`<table><tr><th>Date</th><th>Flux</th><th>Humeur</th><th>Symptômes</th><th>Notes</th></tr>${e.slice().reverse().map(en=>{
+   const bad=!validDate(en.date||'')||FLOWS.indexOf(en.flow)<0;
+   return `<tr${bad?' style="background:#fde4e0"':''}><td>${esc(en.date||'⚠️ date invalide')}</td><td>${esc(en.flow||'—')}</td><td>${esc(en.mood||'—')}</td><td>${esc((en.symptoms||[]).join(', '))}</td><td>${esc(en.notes||'')}</td></tr>`;
+ }).join('')}</table>`:'<p class="muted">Aucune entrée.</p>';
+}
+
+/* ===== Diagnostic ===== */
+function runDiag(){
+ const out=[];const push=(lvl,msg)=>out.push({lvl,msg});
+ const hasSrc=SRC.mode&&(SRC.core||Object.keys(SRC.keys).length);
+ if(!hasSrc)push('warn','Aucune source chargée — lance « Analyser cet appareil » ou importe un fichier.');
+ const c=SRC.core;
+ if(SRC.mode==='direct'){
+  push(Object.keys(SRC.keys).length?'ok':'warn',Object.keys(SRC.keys).length+' clé(s) mon-cycle-* présente(s) sur cet appareil.');
+  if(!SRC.keys[CORE_KEY])push('warn','Clé principale mon-cycle-v1 absente : l\'application n\'a encore aucune donnée ici.');
+ }
+ if(c){
+  if(typeof c.cycle!=='number'||c.cycle<15||c.cycle>60)push('err','Durée de cycle invalide ('+esc(c.cycle)+') : attendu 15–60.');
+  else push('ok','Durée de cycle valide : '+c.cycle+' jours.');
+  if(typeof c.period!=='number'||c.period<1||c.period>15||c.period>=c.cycle)push('err','Durée des règles invalide ('+esc(c.period)+') : attendu 1–15 et inférieure au cycle.');
+  else push('ok','Durée des règles valide : '+c.period+' jours.');
+  if(!Array.isArray(c.entries))push('err','entries n\'est pas un tableau — l\'application reconstruirait des données vides.');
+  else{
+   const bad=c.entries.filter(en=>!en||!validDate(en.date||''));
+   const fut=c.entries.filter(en=>validDate(en.date||'')&&en.date>iso(new Date()));
+   const badFlow=c.entries.filter(en=>en&&en.flow&&FLOWS.indexOf(en.flow)<0);
+   const dup=c.entries.length-new Set(c.entries.map(en=>en&&en.date)).size;
+   if(bad.length)push('err',bad.length+' entrée(s) avec date invalide → nettoyage conseillé (onglet Maintenance).');else push('ok','Toutes les dates d\'entrées sont valides.');
+   if(fut.length)push('warn',fut.length+' entrée(s) datée(s) dans le futur : '+fut.map(x=>x.date).join(', '));
+   if(badFlow.length)push('warn',badFlow.length+' valeur(s) de flux non standard : '+[...new Set(badFlow.map(x=>x.flow))].join(', '));
+   if(dup)push('warn',dup+' entrée(s) en doublon sur la même date (l\'app n\'en garde qu\'une à l\'affichage).');
+   if(!bad.length&&!dup)push('ok','Aucun doublon ni entrée corrompue.');
+  }
+ }
+ if(SRC.mode==='direct'){
+  for(const k in SRC.keys){const cat=classify(k).cat;if((cat==='core'||cat==='prefs'||cat==='learned'||cat==='session'||cat==='chat')&&!parseJSONsafe(SRC.keys[k]).ok)push('err','Clé illisible (JSON cassé) : '+k+' → suppression conseillée.')}
+  const sens=Object.keys(SRC.keys).filter(k=>classify(k).cat==='sensitive');
+  if(sens.length)push('info',sens.length+' zone(s) chiffrée(s) détectée(s) — leur contenu n\'est jamais lisible par la console, c\'est normal.');
+  push(typeof crypto!=='undefined'&&crypto.subtle?'ok':'warn',crypto&&crypto.subtle?'WebCrypto disponible : chiffrement du Journal intime et de l\'Espace privé opérationnel.':'crypto.subtle indisponible (contexte non sécurisé) : l\'app basculerait en mode « plain-local-gate ».');
+  push('info','Navigateur : '+esc(navigator.userAgent.slice(0,90))+'…');
+ }
+ $('diagOut').innerHTML=out.map(o=>`<div class="issue ${o.lvl}">${{err:'⛔',warn:'⚠️',ok:'✅',info:'ℹ️'}[o.lvl]} ${esc(o.msg)}</div>`).join('')||'<p class="muted">Rien à diagnostiquer.</p>';
+ logAdd('Diagnostic exécuté : '+out.filter(o=>o.lvl==='err').length+' erreur(s), '+out.filter(o=>o.lvl==='warn').length+' avertissement(s).');
+}
+
+/* ===== Maintenance ===== */
+function exportAll(){dl('mon-cycle-admin-backup-'+iso(new Date())+'.json',JSON.stringify({type:'mon-cycle-admin-backup',exportedAt:new Date().toISOString(),keys:SRC.mode==='direct'?SRC.keys:{}} ,null,2));logAdd('Backup complet exporté.')}
+function exportCore(){if(!SRC.core){alert('Aucune donnée de cycle à exporter.');return}dl('mon-cycle-donnees-admin-'+iso(new Date())+'.json',JSON.stringify(SRC.core,null,2));logAdd('Données de cycle exportées ('+coreEntries().length+' entrées).')}
+function importFiles(files){
+ const f=files&&files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{const p=parseJSONsafe(r.result);
+  if(!p.ok){alert('Fichier illisible : '+p.err);return}
+  const v=p.v;
+  if(v&&v.type==='mon-cycle-admin-backup'&&v.keys){SRC.mode='import';SRC.keys=v.keys;SRC.core=parseJSONsafe(v.keys[CORE_KEY]||'').ok?parseJSONsafe(v.keys[CORE_KEY]).v:null;logAdd('Sauvegarde Admin importée : '+Object.keys(v.keys).length+' clé(s).');renderAll();return}
+  if(v&&Array.isArray(v.entries)){SRC.mode='import';SRC.core={cycle:Number(v.cycle)||28,period:Number(v.period)||5,entries:v.entries};SRC.keys={};logAdd('Exportation d\'application importée : '+v.entries.length+' entrée(s).');renderAll();return}
+  alert('Format non reconnu : fournis une exportation mon-cycle-donnees.json ou une sauvegarde Mon Cycle Admin.');
+ };
+ r.readAsText(f);
+}
+function restoreBackup(files){importFiles(files);logAdd('Restauration de sauvegarde demandée.','warn')}
+function cleanCore(){
+ if(!SRC.core||!Array.isArray(SRC.core.entries)){alert('Aucune donnée à nettoyer.');return}
+ if(SRC.mode!=='direct'){alert('Le nettoyage écrit sur l\'appareil : charge d\'abord les données en mode direct (« Analyser cet appareil »).');return}
+ const before=SRC.core.entries.length;
+ SRC.core.entries=SRC.core.entries.filter(en=>en&&validDate(en.date||'')&&FLOWS.indexOf(en.flow)>=0);
+ const seen={},final=[];
+ SRC.core.entries.forEach(en=>{if(seen[en.date])return;seen[en.date]=1;final.push(en)});
+ SRC.core.entries=final.sort((a,b)=>a.date.localeCompare(b.date));
+ try{localStorage.setItem(CORE_KEY,JSON.stringify(SRC.core))}catch(e){alert('Échec d\'écriture : '+e.message);return}
+ logAdd('Nettoyage : '+before+' → '+SRC.core.entries.length+' entrée(s).','warn');
+ alert('Nettoyage terminé : '+before+' → '+SRC.core.entries.length+' entrée(s) valides.');renderAll();runDiag();
+}
+function renderMaintDelete(){
+ const ks=Object.keys(SRC.mode==='direct'?SRC.keys:{});
+ $('maintDelete').innerHTML=ks.length?`<table><tr><th>Clé</th><th></th></tr>${ks.map(k=>`<tr><td><code>${esc(k)}</code><div class="muted">${esc(classify(k).label)}</div></td><td><button class="btn danger small" onclick="delKey('${esc(k)}')">Supprimer</button></td></tr>`).join('')}</table>`:'<p class="muted">Charge une source en mode direct pour voir les clés supprimables.</p>';
+}
+function delKey(k){
+ if(SRC.mode!=='direct'){alert('Mode import : lecture seule. Passe en mode direct.');return}
+ if(!confirm('Supprimer la clé « '+k+' » sur cet appareil ?'))return;
+ if(!confirm('Dernière confirmation : cette suppression peut effacer définitivement des données (journal chiffré, préférences…). Continuer ?'))return;
+ try{localStorage.removeItem(k)}catch(e){alert('Échec : '+e.message);return}
+ logAdd('Clé supprimée : '+k,'err');refreshDirect();
+}
+function wipeAll(){
+ if(SRC.mode!=='direct'){alert('Mode import : lecture seule. Passe en mode direct.');return}
+ exportAll();
+ if(!confirm('Effacer TOUTES les clés mon-cycle-* de cet appareil ? Une sauvegarde vient d\'être proposée.'))return;
+ if(!confirm('Dernière confirmation : données, préférences, apprentissages et zones chiffrées seront irrécupérables. Continuer ?'))return;
+ let n=0;for(const k of Object.keys(scanKeys())){try{localStorage.removeItem(k);n++}catch(e){}}
+ logAdd('Remise à zéro : '+n+' clé(s) supprimée(s).','err');
+ alert(n+' clé(s) supprimée(s).');refreshDirect();
+}
+function loadSample(){
+ SRC.mode='import';
+ const t=iso(new Date());
+ SRC.core={cycle:28,period:5,entries:[
+  {date:add(t,-56),flow:'medium',symptoms:['Crampes'],mood:'calme',notes:''},
+  {date:add(t,-55),flow:'light',symptoms:[],mood:'fatiguée',notes:''},
+  {date:add(t,-28),flow:'heavy',symptoms:['Crampes','Mal de tête'],mood:'irritée',notes:'premier jour difficile'},
+  {date:add(t,-27),flow:'medium',symptoms:['Fatigue'],mood:'calme',notes:''},
+  {date:add(t,-3),flow:'none',symptoms:['Seins sensibles'],mood:'sereine',notes:'essai de l\'application'}
+ ]};
+ SRC.keys={};
+ logAdd('Jeu d\'essai chargé (2 cycles simulés).');
+ renderAll();
+}
+
+/* ===== Démarrage ===== */
+$('apiUrl').value=location.origin&&location.protocol.indexOf('http')===0?'/.netlify/functions/accounts':'https://TON-SITE.netlify.app/.netlify/functions/accounts';
+try{refreshDirect()}catch(e){logAdd('Erreur au démarrage : '+(e.message||e),'err')}
+logAdd('Console Mon Cycle Admin prête.');
+</script>
+</body>
+</html>
