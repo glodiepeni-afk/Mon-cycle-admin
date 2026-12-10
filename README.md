@@ -23,3 +23,27 @@ Le contenu du Journal intime et de l'Espace privé est chiffré (PBKDF2 + AES-GC
 
 ---
 Francis Glodi Company ® — 33 Rue Saint Martin, Nkombo Brazzaville — Congo
+
+## Serveur de collecte des appareils (Render)
+
+Le dossier `server/` contient un serveur Node autonome (zéro dépendance) qui centralise les rapports d'appareils.
+
+### Déploiement sur Render
+
+1. **New +** → **Web Service** → connecter le dépôt `Mon-cycle-admin`
+2. **Root Directory** : `server` — **Build Command** : (vide) — **Start Command** : `node server.js`
+3. **Environment** → ajouter `ADMIN_KEY` avec une valeur secrète
+4. L'URL obtenue (ex. `https://mon-cycle-collecte.onrender.com`) devient l'**URL de collecte** à indiquer dans l'onglet « Appareils & mises à jour » lors de la publication du manifeste
+
+### API
+
+| Méthode | Route | Accès |
+|---|---|---|
+| `POST /devices` | enregistre un rapport d'appareil | public (utilisé par l'app Mon Cycle) |
+| `GET /devices?key=CLE` | liste tous les appareils | protégé |
+| `DELETE /devices?deviceId=X&key=CLE` | supprime un appareil | protégé |
+| `GET /` | état du service | public |
+
+Stockage : mémoire + `/tmp/mon-cycle-devices.json`. Sur l'hébergement gratuit de Render, le fichier est effacé au redéploiement, mais chaque appareil se ré-inscrit automatiquement toutes les 12 heures : le registre se reconstitue tout seul.
+
+> Alternative Netlify : une fonction équivalente existe dans le dépôt `Mon-cycle-` (`netlify/functions/devices.mjs`) si le site de l'app reste sur Netlify.
