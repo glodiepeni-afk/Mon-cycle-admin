@@ -71,6 +71,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px 22px 30px;text-align:center}
  <button data-view="data" onclick="show('data')">🗂️ Données de cycle</button>
  <button data-view="diag" onclick="show('diag')">🔍 Diagnostic</button>
  <button data-view="maint" onclick="show('maint')">🧰 Maintenance</button>
+ <button data-view="devices" onclick="show('devices');renderDevices()">🖥️ Appareils & mises à jour</button>
  <button data-view="log" onclick="show('log')">📜 Journal</button>
 </div>
 
@@ -139,6 +140,35 @@ footer{max-width:1100px;margin:0 auto;padding:16px 22px 30px;text-align:center}
   <div class="card"><h3>💣 Remise à zéro</h3>
    <p class="sub">Efface TOUTES les clés mon-cycle-* de cet appareil (données, préférences, apprentissages). Les zones chiffrées (Journal intime, Espace privé) seront irrécupérables.</p>
    <button class="btn danger" onclick="wipeAll()">Tout effacer sur cet appareil</button>
+  </div>
+ </div>
+</section>
+
+<!-- ===== APPAREILS & MISES A JOUR ===== -->
+<section id="devices" class="view">
+ <div class="grid">
+  <div class="card" style="grid-column:1/-1"><h3>🚀 Publier une mise à jour</h3>
+   <p class="muted">Génère le fichier <code>update-manifest.json</code> à déposer à la racine du site de Mon Cycle (dépôt <code>Mon-cycle-</code>). Au prochain démarrage, chaque appareil compare sa version à ce manifeste : bannière « mise à jour disponible », blocage si la version minimum n'est pas atteinte, annonce épinglée, et rapport d'appareil si une URL de collecte est configurée.</p>
+   <div class="grid" style="margin:10px 0">
+    <div><label>Nouvelle version (ex. 8.2.0)</label><input id="updVersion" placeholder="8.2.0" style="width:100%"></div>
+    <div><label>Version minimum requise (optionnel)</label><input id="updMin" placeholder="8.0.0" style="width:100%"></div>
+    <div><label>Notes de mise à jour</label><input id="updNotes" placeholder="Nouvelles fonctionnalités, corrections…" style="width:100%"></div>
+    <div><label>URL de collecte des rapports (optionnel)</label><input id="updReport" placeholder="https://…/.netlify/functions/devices" style="width:100%"></div>
+    <div><label>Annonce épinglée dans l'app (optionnel)</label><input id="updAnnounce" placeholder="Ex. maintenance prévue samedi" style="width:100%"></div>
+    <div><label>ID d'annonce (anti-répétition)</label><input id="updAnnounceId" placeholder="annonce-2025-06" style="width:100%"></div>
+   </div>
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="updForce" style="width:auto"> Mise à jour obligatoire (bloque l'app si version &lt; minimum)</label>
+   <div class="row" style="margin-top:10px">
+    <button class="btn" onclick="buildManifest()">Générer le manifeste</button>
+    <button class="btn secondary" id="updDownload" onclick="downloadManifest()" disabled>⬇️ Télécharger update-manifest.json</button>
+   </div>
+   <pre id="manifestPreview" style="display:none"></pre>
+  </div>
+  <div class="card" style="grid-column:1/-1"><h3>📱 Registre des appareils</h3>
+   <p class="muted">Importe les rapports d'appareils (<code>mon-cycle-appareil-*.json</code>) que tes utilisateurs t'envoient, ou les rapports collectés par ton serveur. Chaque appareil est comparé à la « nouvelle version » du manifeste ci-dessus.</p>
+   <div class="row"><input type="file" id="deviceFiles" accept=".json" multiple style="max-width:300px" onchange="importDevices(this.files)">
+   <button class="btn ghost" onclick="clearDevices()">Vider le registre</button></div>
+   <div id="devicesTable" style="margin-top:10px"></div>
   </div>
  </div>
 </section>
@@ -415,6 +445,46 @@ function loadSample(){
  logAdd('Jeu d\'essai chargé (2 cycles simulés).');
  renderAll();
 }
+
+/* ===== Appareils & mises à jour ===== */
+const DEV_KEY='moncycle-admin-devices';
+let LAST_MANIFEST=null;
+function vLt(a,b){const p=String(a||'').split('.').map(n=>parseInt(n,10)||0),q=String(b||'').split('.').map(n=>parseInt(n,10)||0);for(let i=0;i<Math.max(p.length,q.length);i++){const x=p[i]||0,y=q[i]||0;if(x<y)return true;if(x>y)return false}return false}
+function getDevices(){try{return JSON.parse(localStorage.getItem(DEV_KEY)||'{}')||{}}catch(e){return{}}}
+function saveDevices(d){try{localStorage.setItem(DEV_KEY,JSON.stringify(d))}catch(e){}}
+function buildManifest(){
+ const version=($('updVersion').value||'').trim();
+ if(!/^\d+(\.\d+){0,3}$/.test(version)){alert('Indique une numéro de version valide, ex. 8.2.0');return}
+ const m={type:'mon-cycle-update-manifest',version,notes:($('updNotes').value||'').trim()};
+ const min=($('updMin').value||'').trim();if(min){if(!/^\d+(\.\d+){0,3}$/.test(min)){alert('Version minimum invalide');return}m.minVersion=min;m.force=$('updForce').checked}
+ const ann=($('updAnnounce').value||'').trim();if(ann){m.announce=ann;m.announceId=($('updAnnounceId').value||'').trim()||version}
+ const rep=($('updReport').value||'').trim();if(rep){if(!/^https?:\/\//.test(rep)){alert('L\'URL de collecte doit commencer par http(s)://');return}m.reportUrl=rep}
+ m.publishedAt=new Date().toISOString();m.publisher='Mon Cycle Admin — Francis Glodi Company';
+ LAST_MANIFEST=m;
+ $('manifestPreview').style.display='block';$('manifestPreview').textContent=JSON.stringify(m,null,2);
+ $('updDownload').disabled=false;
+ logAdd('Manifeste de mise à jour généré : version '+version+(m.force?' (obligatoire ≥ '+min+')':'')+'.','warn');
+}
+function downloadManifest(){if(!LAST_MANIFEST){buildManifest();if(!LAST_MANIFEST)return}dl('update-manifest.json',JSON.stringify(LAST_MANIFEST,null,2));logAdd('Manifeste téléchargé — à déposer à la racine du site de Mon Cycle.','warn')}
+function importDevices(files){
+ const list=[...files];if(!list.length)return;
+ const devs=getDevices();let n=0;
+ list.forEach(f=>{const r=new FileReader();r.onload=()=>{const p=parseJSONsafe(r.result);
+  if(p.ok&&p.v&&p.v.type==='mon-cycle-device-report'&&p.v.deviceId){devs[p.v.deviceId]=devs[p.v.deviceId]||{};Object.assign(devs[p.v.deviceId],p.v,{'_imported':new Date().toISOString()});n++}
+  saveDevices(devs);renderDevices();logAdd(n+' rapport(s) d\'appareil importé(s).')};r.readAsText(f)});
+}
+function renderDevices(){
+ const devs=getDevices(),target=($('updVersion').value||'').trim();
+ const arr=Object.values(devs).sort((a,b)=>(b.lastSeen||'').localeCompare(a.lastSeen||''));
+ $('devicesTable').innerHTML=arr.length?`<table><tr><th>Appareil</th><th>Version installée</th><th>Statut</th><th>Plateforme</th><th>Dernier contact</th><th>Lancements</th></tr>${arr.map(v=>{
+   const ok=!target||!vLt(v.appVersion,target);
+   return `<tr><td><code>${esc(v.deviceId)}</code></td><td>${esc(v.appVersion||'?')}</td>
+   <td>${ok?'<span class="badge ok">à jour</span>':'<span class="badge err">à mettre à jour</span>'}</td>
+   <td>${esc(v.platform||'—')}</td><td>${esc(v.lastSeen?v.lastSeen.slice(0,10):'—')}</td><td>${esc(v.launches||'0')}</td></tr>`}).join('')}</table>
+   <p class="muted">${arr.filter(v=>target&&vLt(v.appVersion,target)).length} appareil(s) sur ${arr.length} ne sont pas à la version ${esc(target||'?')}.</p>`
+  :'<p class="muted">Aucun appareil enregistré. Demande à tes utilisateurs d\'exporter leur rapport (Profil → Support → « Générer le rapport d\'appareil ») et importe-le ici.</p>';
+}
+function clearDevices(){if(!confirm('Vider le registre des appareils ?'))return;saveDevices({});renderDevices();logAdd('Registre des appareils vidé.','warn')}
 
 /* ===== Démarrage ===== */
 $('apiUrl').value=location.origin&&location.protocol.indexOf('http')===0?'/.netlify/functions/accounts':'https://TON-SITE.netlify.app/.netlify/functions/accounts';
